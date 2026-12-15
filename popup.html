@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TikTok Ambient Blur</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      width: 340px;
+      margin: 0;
+      padding: 18px;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #121212;
+      color: #f1f1f1;
+    }
+    h1 { font-size: 16px; margin: 0 0 2px; }
+    p.sub { font-size: 12px; color: #a8a8a8; margin: 0 0 14px; line-height: 1.45; }
+    .row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 11px 0; border-top: 1px solid #2a2a2a; font-size: 13px;
+    }
+    .row label { color: #d8d8d8; white-space: nowrap; }
+    .row .val { color: #8a8a8a; font-size: 12px; min-width: 44px; text-align: right; }
+    input[type="range"] { flex: 1; min-width: 0; accent-color: #fe2c55; }
+    .switch {
+      position: relative; display: inline-block;
+      width: 42px; height: 24px; flex: none; cursor: pointer;
+    }
+    .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+    .switch input:focus-visible + .track { outline: 2px solid #fe2c55; outline-offset: 2px; }
+    .track {
+      position: absolute; inset: 0; border-radius: 999px;
+      background: #3a3a3a; transition: background .15s; cursor: pointer;
+    }
+    .track::after {
+      content: ""; position: absolute; top: 3px; left: 3px;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #fff; transition: transform .15s;
+    }
+    .switch input:checked + .track { background: #fe2c55; }
+    .switch input:checked + .track::after { transform: translateX(18px); }
+    .segmented {
+      display: flex; background: #2a2a2a; border-radius: 999px; padding: 3px; gap: 3px;
+    }
+    .segmented button {
+      border: 0; background: transparent; color: #a8a8a8; cursor: pointer;
+      font: inherit; font-size: 12px; padding: 6px 14px; border-radius: 999px;
+      transition: background .15s, color .15s; white-space: nowrap;
+    }
+    .segmented button.active { background: #fe2c55; color: #fff; }
+    .controls { transition: opacity .15s; }
+    .controls.off { opacity: .35; pointer-events: none; }
+    p.note { font-size: 11px; color: #777; margin: 12px 0 0; line-height: 1.45; }
+    p.footer {
+      font-size: 12px; color: #8a8a8a; margin: 12px 0 0; padding-top: 10px;
+      border-top: 1px solid #2a2a2a; text-align: center;
+    }
+    p.footer a { color: #25f4ee; text-decoration: none; font-weight: 600; }
+    p.footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <h1>TikTok Ambient Blur</h1>
+  <p class="sub">Turn TikTok's background into a blurred mirror of the video.</p>
+
+  <div class="row">
+    <label for="enabled">Enabled</label>
+    <label class="switch" aria-label="Enabled">
+      <input type="checkbox" id="enabled">
+      <span class="track"></span>
+    </label>
+  </div>
+
+  <div class="controls" id="controls">
+    <div class="row">
+      <label>Coverage</label>
+      <div class="segmented" id="mode">
+        <button type="button" data-mode="video">Video area</button>
+        <button type="button" data-mode="full">Full page</button>
+      </div>
+    </div>
+    <div class="row">
+      <label for="blur">Blur</label>
+      <input type="range" id="blur" min="10" max="140" step="1">
+      <span class="val" id="blurVal"></span>
+    </div>
+    <div class="row">
+      <label for="brightness">Brightness</label>
+      <input type="range" id="brightness" min="40" max="110" step="1">
+      <span class="val" id="brightnessVal"></span>
+    </div>
+    <div class="row">
+      <label for="saturation">Saturation</label>
+      <input type="range" id="saturation" min="80" max="180" step="1">
+      <span class="val" id="saturationVal"></span>
+    </div>
+  </div>
+
+  <p class="note">Changes apply immediately to open TikTok tabs. If you just installed the extension, refresh your TikTok tab first.</p>
+
+  <p class="footer"><a href="https://github.com/blankeistein" target="_blank" rel="noopener noreferrer">@blankeistein</a></p>
+
+  <script src="popup.js"></script>
+</body>
+</html>
