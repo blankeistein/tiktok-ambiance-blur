@@ -11,28 +11,46 @@ the black bars around the video filled.
 
 > 🇮🇩 Versi Bahasa Indonesia: [README.id.md](README.id.md)
 
-## Installation (Load unpacked)
+## Installation
 
 This extension is not on the Chrome Web Store, so it is installed manually:
 
-1. Download this repository (**Code → Download ZIP**) and unzip it to any
-   folder (for example `Documents\tiktok-ambient-blur`), or clone it:
-   `git clone https://github.com/blankeistein/tiktok-ambiance-blur.git`
-   Keep this folder where it is — Chrome loads the extension from it,
-   so don't delete or move it while the extension is in use.
-2. Open Chrome and go to `chrome://extensions`.
-3. Turn on **Developer mode** (toggle in the top-right corner).
-4. Click **Load unpacked** and select the unzipped folder
+1. Download **[tiktok-ambient-blur.zip](https://github.com/blankeistein/tiktok-ambiance-blur/releases/latest/download/tiktok-ambient-blur.zip)**
+   from the latest release. Older versions are on the
+   [Releases page](https://github.com/blankeistein/tiktok-ambiance-blur/releases).
+2. Unzip it. You get a `tiktok-ambient-blur` folder; put it somewhere
+   permanent (for example `Documents`). Chrome loads the extension from this
+   folder, so don't delete or move it while the extension is in use.
+3. Open Chrome and go to `chrome://extensions`.
+4. Turn on **Developer mode** (toggle in the top-right corner).
+5. Click **Load unpacked** and select the `tiktok-ambient-blur` folder
    (the one containing `manifest.json`).
-5. Open or refresh a TikTok tab. The background immediately turns into a
-   blurred mirror that follows the playing video.
+6. Open or refresh a TikTok tab. The background turns into a blurred mirror
+   that follows the playing video.
+
+<details>
+<summary>Install from source with git</summary>
+
+```bash
+git clone https://github.com/blankeistein/tiktok-ambiance-blur.git
+```
+
+Then follow steps 3–6 and select the cloned folder. To update, run `git pull`
+and continue from step 2 below.
+
+</details>
 
 ## Updating
 
-Pull the latest changes (`git pull`) or replace the contents of the existing
-extension folder with a fresh download (same folder), then click the
-**reload** icon on the TikTok Ambient Blur card at `chrome://extensions`
-and refresh your TikTok tab.
+Chrome does not update manually installed extensions by itself.
+
+1. Download the [latest ZIP](https://github.com/blankeistein/tiktok-ambiance-blur/releases/latest/download/tiktok-ambient-blur.zip)
+   and replace the contents of your existing `tiktok-ambient-blur` folder.
+   Keeping the same folder keeps your settings.
+2. At `chrome://extensions`, click the **reload** icon on the TikTok Ambient
+   Blur card.
+3. Refresh your TikTok tab.
+4. Check the version number at the bottom of the extension popup.
 
 ## Settings
 
@@ -73,6 +91,16 @@ analytics or tracking code.
   adjusting.
 - **Uninstalling** — remove it from `chrome://extensions`, then delete the
   folder.
+
+## Releasing
+
+1. Bump `version` in `manifest.json`.
+2. Add a `## x.y.z` section with the same version to `CHANGELOG.md`.
+3. Push or merge to `main`.
+
+The [Release workflow](.github/workflows/release.yml) then builds the ZIP and
+publishes release `vx.y.z` with those changelog notes. Versions that are
+already released are skipped.
 
 ## Author
 

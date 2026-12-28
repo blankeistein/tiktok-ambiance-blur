@@ -1,0 +1,83 @@
+name: Release
+
+# Bump "version" in manifest.json and add a matching "## x.y.z" section to
+# CHANGELOG.md. Once that lands on main, this publishes release vx.y.z.
+on:
+  push:
+    branches: [main]
+    paths:
+      - manifest.json
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(jq -er .version manifest.json)
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]]; then
+            echo "::error file=manifest.json::Invalid version: $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -Fxq "v$version" <<< "$existing"; then
+            echo "::notice::v$version is already released, nothing to do"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check scripts
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          node --check content.js
+          node --check popup.js
+
+      - name: Extract release notes
+        if: steps.version.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v heading="## $VERSION" '
+            /^## / { found = ($0 == heading); next }
+            found
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error file=CHANGELOG.md::No notes found under \"## $VERSION\""
+            exit 1
+          fi
+
+      # The file name has no version so that
+      # /releases/latest/download/tiktok-ambient-blur.zip always works.
+      - name: Build ZIP
+        if: steps.version.outputs.exists == 'false'
+        run: |
+          git archive --format=zip --prefix=tiktok-ambient-blur/ \
+            -o "$RUNNER_TEMP/tiktok-ambient-blur.zip" HEAD \
+            manifest.json content.js popup.html popup.js icons \
+            README.md README.id.md CHANGELOG.md LICENSE
+
+      - name: Publish release
+        if: steps.version.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "$RUNNER_TEMP/tiktok-ambient-blur.zip" \
+            --target "$GITHUB_SHA" \
+            --title "v$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md"

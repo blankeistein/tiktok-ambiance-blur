@@ -6,24 +6,44 @@ memenuhi **satu halaman penuh** (termasuk di belakang sidebar, header, dan panel
 komentar, yang dibuat semi-transparan supaya teks tetap terbaca); bisa diganti
 ke mode **area video** saja lewat popup.
 
-## Cara install (Load unpacked)
+## Cara install
 
-1. Download repo ini (**Code → Download ZIP**) lalu unzip ke folder mana pun
-   (misalnya `Documents\tiktok-ambient-blur`), atau clone:
-   `git clone https://github.com/blankeistein/tiktok-ambiance-blur.git`
-   Folder hasil unzip ini jangan dihapus/dipindah selama extension dipakai.
-2. Buka Chrome, masuk ke `chrome://extensions`.
-3. Nyalakan **Developer mode** (toggle di kanan atas).
-4. Klik **Load unpacked**, lalu pilih folder hasil unzip tadi
+Extension ini tidak ada di Chrome Web Store, jadi dipasang manual:
+
+1. Download **[tiktok-ambient-blur.zip](https://github.com/blankeistein/tiktok-ambiance-blur/releases/latest/download/tiktok-ambient-blur.zip)**
+   dari rilis terbaru. Versi lama ada di
+   [halaman Releases](https://github.com/blankeistein/tiktok-ambiance-blur/releases).
+2. Unzip. Hasilnya folder `tiktok-ambient-blur`; taruh di tempat permanen
+   (misalnya `Documents`). Chrome memuat extension dari folder ini, jadi
+   jangan dihapus/dipindah selama extension dipakai.
+3. Buka Chrome, masuk ke `chrome://extensions`.
+4. Nyalakan **Developer mode** (toggle di kanan atas).
+5. Klik **Load unpacked**, lalu pilih folder `tiktok-ambient-blur`
    (folder yang isinya ada `manifest.json`).
-5. Buka/refresh tab TikTok. Background di sisi video langsung jadi blur mengikuti videonya.
+6. Buka/refresh tab TikTok. Background langsung jadi blur mengikuti videonya.
+
+<details>
+<summary>Install dari source pakai git</summary>
+
+```bash
+git clone https://github.com/blankeistein/tiktok-ambiance-blur.git
+```
+
+Lalu ikuti langkah 3–6 dan pilih folder hasil clone. Untuk update, jalankan
+`git pull` lalu lanjut dari langkah 2 di bawah.
+
+</details>
 
 ## Update dari versi sebelumnya
 
-Pull perubahan terbaru (`git pull`) atau timpa isi folder extension lama
-dengan download baru (folder yang sama persis), lalu di `chrome://extensions`
-klik ikon **reload** pada kartu TikTok Ambient Blur, dan refresh tab
-TikTok-nya.
+Extension yang dipasang manual tidak di-update otomatis oleh Chrome.
+
+1. Download [ZIP terbaru](https://github.com/blankeistein/tiktok-ambiance-blur/releases/latest/download/tiktok-ambient-blur.zip)
+   lalu timpa isi folder `tiktok-ambient-blur` yang lama. Pakai folder yang
+   sama supaya pengaturanmu tetap tersimpan.
+2. Di `chrome://extensions`, klik ikon **reload** pada kartu TikTok Ambient Blur.
+3. Refresh tab TikTok.
+4. Cek nomor versi di bagian bawah popup extension.
 
 ## Pengaturan
 
@@ -54,6 +74,16 @@ Video berganti (scroll FYP, klik video lain) otomatis diikuti.
   pada nama class TikTok, tapi kalau layout-nya berubah drastis, logika pencarian
   wadah video di `content.js` (`findContainer`) yang perlu disesuaikan.
 - **Mau uninstall** — hapus dari `chrome://extensions`, lalu foldernya boleh dihapus.
+
+## Membuat rilis
+
+1. Naikkan `version` di `manifest.json`.
+2. Tambahkan bagian `## x.y.z` dengan versi yang sama di `CHANGELOG.md`.
+3. Push atau merge ke `main`.
+
+[Workflow Release](.github/workflows/release.yml) lalu membuat ZIP dan
+menerbitkan rilis `vx.y.z` dengan catatan dari changelog itu. Versi yang sudah
+pernah dirilis dilewati.
 
 ## Penulis
 
