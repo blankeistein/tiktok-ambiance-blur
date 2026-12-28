@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.5
+- Fix: full-page mode now stays full-page on the home feed. TikTok moves
+  the same `<video>` element into the next card while scrolling, and the
+  new card's solid background used to hide the blur. The video's wrappers
+  are now re-checked continuously.
+- Fix: the narrow icon-only sidebar, player backgrounds drawn with
+  `::before`/`::after`, and blur layers behind the video no longer cover
+  the full-page blur.
+- Fix: changing Coverage or Enabled in the popup is saved immediately, so
+  closing the popup right away can no longer lose the change.
+
 ## 1.3.4
 - Fix: full-page mode now reaches the left sidebar too. Panel detection
   scans every element in the body, understands solid backgrounds drawn

@@ -131,7 +131,45 @@
     return colors;
   }
 
+  function hasSolidPseudo(el) {
+    return ["::before", "::after"].some((pseudo) => {
+      const cs = getComputedStyle(el, pseudo);
+      if (!cs.content || cs.content === "none") return false;
+      const color = parseColors(cs.backgroundColor)[0];
+      return Boolean(color && color.alpha >= 0.9);
+    });
+  }
+
+  // Semua lapisan pembungkus video sampai body dibuat transparan, kalau
+  // tidak background solid-nya menutupi canvas di belakang. Dipanggil di
+  // setiap check(), bukan sekali saja: di beranda TikTok memindahkan elemen
+  // <video> yang sama ke kartu berikutnya saat scroll, jadi pembungkusnya
+  // berganti walaupun videonya tetap. Mengembalikan true kalau ada
+  // pembungkus baru.
+  function clearAncestors(video) {
+    let changed = false;
+    for (let el = video.parentElement; el; el = el.parentElement) {
+      if (!touched.get(el)?.has("background")) {
+        changed = true;
+        setStyle(el, "background", "transparent");
+        if (hasSolidPseudo(el)) {
+          el.setAttribute("data-ambient-blur-panel", "1");
+          markedPanels.add(el);
+        }
+      }
+      if (el === document.body) break;
+    }
+    return changed;
+  }
+
+  // Kartu feed yang sudah dibuang TikTok tidak perlu diingat lagi.
+  function forgetRemovedElements() {
+    for (const el of touched.keys()) if (!el.isConnected) touched.delete(el);
+    for (const el of markedPanels) if (!el.isConnected) markedPanels.delete(el);
+  }
+
   function scanPanels(video) {
+    forgetRemovedElements();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const vr = video.getBoundingClientRect();
@@ -144,12 +182,22 @@
       const bigPanel =
         r.width * r.height >= vw * vh * 0.08 ||
         (r.width >= 160 && r.height >= vh * 0.35) ||
+        // Sidebar ramping yang isinya ikon saja.
+        (r.width >= 40 && r.height >= vh * 0.8) ||
         (r.height >= 48 && r.width >= vw * 0.5) ||
         // Bar lebar seperti header/input kolom komentar.
         (r.width >= 300 && r.height >= 56);
       if (!bigPanel) continue;
 
       const computed = getComputedStyle(panel);
+      const coversVideo =
+        r.left <= vr.left + 2 && r.right >= vr.right - 2 &&
+        r.top <= vr.top + 2 && r.bottom >= vr.bottom - 2;
+      // Lapisan blur bawaan TikTok di belakang video akan menutupi canvas.
+      if (coversVideo && r.width >= vr.width * 1.15 && computed.filter.includes("blur(")) {
+        setStyle(panel, "visibility", "hidden");
+        continue;
+      }
       const bgImage = computed.backgroundImage || "none";
       const hasGradient = bgImage.includes("gradient");
       let color = parseColors(computed.backgroundColor)[0];
@@ -172,9 +220,13 @@
       if (hasGradient && !overlapsVideo) {
         setStyle(panel, "background-image", "none");
       }
-      // Lapisan background sepenuh layar dibuat transparan total;
-      // panel biasa cukup semi-transparan supaya teks tetap terbaca.
-      if (r.width >= vw * 0.9 && r.height >= vh * 0.9) {
+      // Lapisan background sepenuh layar atau selebar player dibuat
+      // transparan total; panel biasa cukup semi-transparan supaya teks
+      // tetap terbaca.
+      if (
+        (r.width >= vw * 0.9 && r.height >= vh * 0.9) ||
+        (coversVideo && r.width >= vr.width * 1.15)
+      ) {
         setStyle(panel, "background-color", "transparent");
         continue;
       }
@@ -266,14 +318,7 @@
         "background-color:transparent!important;" +
         "background-image:none!important}";
       (document.head || document.documentElement).appendChild(panelStyleEl);
-      // Semua lapisan pembungkus video sampai body dibuat transparan,
-      // kalau tidak background solid-nya menutupi canvas di belakang.
-      let el = video.parentElement;
-      while (el) {
-        setStyle(el, "background", "transparent");
-        if (el === document.body) break;
-        el = el.parentElement;
-      }
+      clearAncestors(video);
       scanPanels(video);
       lastPanelScanAt = performance.now();
     } else {
@@ -378,9 +423,12 @@
       sizeCanvas();
       drawFrame(true); // jaga-jaga kalau video sempat pause lalu resize
       // Panel baru bisa muncul belakangan (mis. kolom komentar dibuka).
-      if (currentMode === "full" && performance.now() - lastPanelScanAt > 2000) {
-        lastPanelScanAt = performance.now();
-        scanPanels(video);
+      if (currentMode === "full") {
+        const moved = clearAncestors(video);
+        if (moved || performance.now() - lastPanelScanAt > 2000) {
+          lastPanelScanAt = performance.now();
+          scanPanels(video);
+        }
       }
     }
   }

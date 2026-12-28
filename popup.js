@@ -71,11 +71,14 @@ for (const btn of modeButtons) {
   btn.addEventListener("click", () => {
     renderMode(btn.dataset.mode);
     queueWrite("mode", btn.dataset.mode);
+    // Klik = nilai final; jangan sampai hilang kalau popup langsung ditutup.
+    flushWrites();
   });
 }
 
 els.enabled.addEventListener("change", () => {
   queueWrite("enabled", els.enabled.checked);
+  flushWrites();
   els.controls.classList.toggle("off", !els.enabled.checked);
 });
 
