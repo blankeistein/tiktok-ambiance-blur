@@ -14,6 +14,8 @@ const vals = {
   saturation: document.getElementById("saturationVal"),
 };
 
+document.getElementById("version").textContent = `v${chrome.runtime.getManifest().version}`;
+
 const modeButtons = document.querySelectorAll("#mode button");
 
 function renderMode(mode) {

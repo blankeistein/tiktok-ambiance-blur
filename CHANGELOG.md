@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.6
+- Fix: the sidebar no longer turns black while scrolling the feed. In
+  full-page mode a video change now only swaps the blur's source instead
+  of removing and re-applying the whole effect, and short gaps without a
+  video no longer drop it.
+- The popup footer shows the installed version.
+
 ## 1.3.5
 - Fix: full-page mode now stays full-page on the home feed. TikTok moves
   the same `<video>` element into the next card while scrolling, and the

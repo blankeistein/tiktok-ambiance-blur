@@ -19,6 +19,9 @@
   let panelStyleEl = null;
   const markedPanels = new Set();
   let checkTimer = null;
+  let videoMissingSince = null;
+  // Saat scroll sering ada jeda tanpa video; efek dipertahankan selama ini.
+  const VIDEO_GAP_MS = 2500;
 
   // Inline style asli elemen yang kita ubah, supaya bisa dikembalikan persis
   // saat extension dimatikan / video berganti / mode diganti.
@@ -170,14 +173,21 @@
     return changed;
   }
 
-  // Kartu feed yang sudah dibuang TikTok tidak perlu diingat lagi.
+  // Elemen yang sudah dibuang TikTok tidak perlu diingat lagi. Mengembalikan
+  // true kalau ada yang dibuang: penggantinya mungkin perlu dipindai.
   function forgetRemovedElements() {
-    for (const el of touched.keys()) if (!el.isConnected) touched.delete(el);
+    let removed = false;
+    for (const el of touched.keys()) {
+      if (el.isConnected) continue;
+      touched.delete(el);
+      removed = true;
+    }
     for (const el of markedPanels) if (!el.isConnected) markedPanels.delete(el);
+    return removed;
   }
 
   function scanPanels(video) {
-    forgetRemovedElements();
+    lastPanelScanAt = performance.now();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const vr = video.getBoundingClientRect();
@@ -247,7 +257,7 @@
     }
   }
 
-  function detach() {
+  function stopDrawing() {
     if (currentVideo && frameCallbackId !== null &&
         typeof currentVideo.cancelVideoFrameCallback === "function") {
       currentVideo.cancelVideoFrameCallback(frameCallbackId);
@@ -255,6 +265,10 @@
     frameCallbackId = null;
     if (rafId !== null) cancelAnimationFrame(rafId);
     rafId = null;
+  }
+
+  function detach() {
+    stopDrawing();
     if (canvas) canvas.remove();
     if (panelStyleEl) panelStyleEl.remove();
     panelStyleEl = null;
@@ -267,7 +281,29 @@
     currentVideo = null;
     currentContainer = null;
     currentMode = null;
+    videoMissingSince = null;
     restoreStyles();
+  }
+
+  function styleVideo(video) {
+    setStyle(video, "background", "transparent");
+    if (getComputedStyle(video).position === "static") {
+      setStyle(video, "position", "relative");
+    }
+    setStyle(video, "z-index", "1");
+  }
+
+  // Mode "full": ganti sumber gambar saja saat scroll. Canvas dan panel yang
+  // sudah transparan tidak dibongkar-pasang, supaya sidebar dan background
+  // tidak sempat kembali hitam di setiap pergantian video.
+  function switchVideo(video) {
+    stopDrawing();
+    currentVideo = video;
+    clearAncestors(video);
+    scanPanels(video);
+    styleVideo(video);
+    drawFrame(true);
+    scheduleDraw();
   }
 
   function attach(video, container) {
@@ -326,7 +362,6 @@
       (document.head || document.documentElement).appendChild(panelStyleEl);
       clearAncestors(video);
       scanPanels(video);
-      lastPanelScanAt = performance.now();
     } else {
       if (getComputedStyle(container).position === "static") {
         setStyle(container, "position", "relative");
@@ -339,11 +374,7 @@
         el = el.parentElement;
       }
     }
-    setStyle(video, "background", "transparent");
-    if (getComputedStyle(video).position === "static") {
-      setStyle(video, "position", "relative");
-    }
-    setStyle(video, "z-index", "1");
+    styleVideo(video);
 
     sizeCanvas();
     drawFrame(true);
@@ -414,11 +445,22 @@
     }
     const video = pickVideo();
     if (!video) {
-      if (canvas) detach();
+      if (!canvas) return;
+      const now = performance.now();
+      videoMissingSince ??= now;
+      if (currentMode !== "full" || settings.mode !== "full" ||
+          now - videoMissingSince > VIDEO_GAP_MS) detach();
       return;
     }
+    videoMissingSince = null;
     const container = settings.mode === "full" ? document.body : findContainer(video);
     if (
+      video !== currentVideo && canvas?.isConnected &&
+      currentMode === "full" && settings.mode === "full" &&
+      container === currentContainer
+    ) {
+      switchVideo(video);
+    } else if (
       video !== currentVideo ||
       container !== currentContainer ||
       settings.mode !== currentMode ||
@@ -430,9 +472,9 @@
       drawFrame(true); // jaga-jaga kalau video sempat pause lalu resize
       // Panel baru bisa muncul belakangan (mis. kolom komentar dibuka).
       if (currentMode === "full") {
+        const removed = forgetRemovedElements();
         const moved = clearAncestors(video);
-        if (moved || performance.now() - lastPanelScanAt > 2000) {
-          lastPanelScanAt = performance.now();
+        if (removed || moved || performance.now() - lastPanelScanAt > 2000) {
           scanPanels(video);
         }
       }
