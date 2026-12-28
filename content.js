@@ -18,6 +18,8 @@
   let lastPanelScanAt = 0;
   let panelStyleEl = null;
   const markedPanels = new Set();
+  // Panel yang diberi warna semi-transparan (bukan transparan total).
+  let tintedPanels = new WeakSet();
   let checkTimer = null;
   let videoMissingSince = null;
   // Saat scroll sering ada jeda tanpa video; efek dipertahankan selama ini.
@@ -121,6 +123,42 @@
     return firstWider || video.parentElement;
   }
 
+  const DIALOG = '[role="dialog"], [aria-modal="true"]';
+
+  // Mode "full": biasanya canvas di belakang <body>. Tapi video yang diklik
+  // dari profil/explore dibuka TikTok di overlay fixed selayar penuh; di
+  // situ canvas ditaruh di dalam overlay-nya, supaya halaman di belakang
+  // overlay tidak ikut tembus kelihatan.
+  function findFullHost(video) {
+    let host = document.body;
+    for (let el = video.parentElement; el && el !== document.body; el = el.parentElement) {
+      const r = el.getBoundingClientRect();
+      if (r.width >= window.innerWidth * 0.9 && r.height >= window.innerHeight * 0.9 &&
+          getComputedStyle(el).position === "fixed") {
+        host = el;
+      }
+    }
+    return host;
+  }
+
+  // Popup (login, captcha, menu) harus tetap solid, kecuali dialog yang
+  // berisi video itu sendiri. Pembungkus popup juga dihitung popup.
+  function isPopup(panel, video) {
+    const dialog = panel.closest(DIALOG);
+    if (dialog) return !dialog.contains(video);
+    return panel.querySelector(DIALOG) !== null;
+  }
+
+  function insideTintedPanel(panel, r) {
+    for (let el = panel.parentElement; el; el = el.parentElement) {
+      if (!tintedPanels.has(el)) continue;
+      const pr = el.getBoundingClientRect();
+      return r.left >= pr.left - 1 && r.right <= pr.right + 1 &&
+        r.top >= pr.top - 1 && r.bottom <= pr.bottom + 1;
+    }
+    return false;
+  }
+
   // Mode "full": panel besar (sidebar, header, kolom komentar) yang
   // background-nya solid dibuat semi-transparan, supaya blur di belakangnya
   // kelihatan tapi teksnya tetap terbaca.
@@ -193,7 +231,6 @@
     const vr = video.getBoundingClientRect();
     for (const panel of document.querySelectorAll("body *")) {
       if (panel === canvas || panel.contains?.(video)) continue;
-      if (panel.closest?.('[role="dialog"], [aria-modal="true"]')) continue;
       const r = panel.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) continue;
@@ -203,16 +240,21 @@
         // Sidebar ramping yang isinya ikon saja.
         (r.width >= 40 && r.height >= vh * 0.8) ||
         (r.height >= 48 && r.width >= vw * 0.5) ||
-        // Bar lebar seperti header/input kolom komentar.
-        (r.width >= 300 && r.height >= 56);
+        // Bar lebar seperti header/tab/input kolom komentar.
+        (r.width >= 300 && r.height >= 40);
       if (!bigPanel) continue;
+      const fullScreen = r.width >= vw * 0.9 && r.height >= vh * 0.9;
+      if (!fullScreen && isPopup(panel, video)) continue;
+      if (fullScreen && panel.closest(DIALOG) && isPopup(panel, video)) continue;
 
       const computed = getComputedStyle(panel);
       const coversVideo =
         r.left <= vr.left + 2 && r.right >= vr.right - 2 &&
         r.top <= vr.top + 2 && r.bottom >= vr.bottom - 2;
+      // Lapisan selebar player/halaman: pasti latar, bukan bayangan caption.
+      const isBackdrop = coversVideo && r.width >= vr.width * 1.15;
       // Lapisan blur bawaan TikTok di belakang video akan menutupi canvas.
-      if (coversVideo && r.width >= vr.width * 1.15 && computed.filter.includes("blur(")) {
+      if (isBackdrop && computed.filter.includes("blur(")) {
         setStyle(panel, "visibility", "hidden");
         continue;
       }
@@ -226,10 +268,16 @@
         if (!color || color.alpha < 0.5) continue;
       }
 
+      // Warna mencolok berarti tombol/aksen (mis. "Log in"), bukan panel.
+      if (Math.max(color.r, color.g, color.b) - Math.min(color.r, color.g, color.b) > 60) {
+        continue;
+      }
+
       // Gradient yang menimpa video (mis. bayangan caption) jangan dicabut.
       const overlapW = Math.max(0, Math.min(r.right, vr.right) - Math.max(r.left, vr.left));
       const overlapH = Math.max(0, Math.min(r.bottom, vr.bottom) - Math.max(r.top, vr.top));
-      const overlapsVideo = overlapW * overlapH > r.width * r.height * 0.3;
+      const overlapsVideo =
+        !isBackdrop && overlapW * overlapH > r.width * r.height * 0.3;
 
       if (!overlapsVideo) {
         panel.setAttribute?.("data-ambient-blur-panel", "1");
@@ -241,12 +289,17 @@
       // Lapisan background sepenuh layar atau selebar player dibuat
       // transparan total; panel biasa cukup semi-transparan supaya teks
       // tetap terbaca.
-      if (
-        (r.width >= vw * 0.9 && r.height >= vh * 0.9) ||
-        (coversVideo && r.width >= vr.width * 1.15)
-      ) {
+      // Panel di dalam panel yang sudah semi-transparan tidak diwarnai lagi,
+      // supaya tidak jadi dua lapis lebih gelap.
+      if (fullScreen || isBackdrop || insideTintedPanel(panel, r)) {
         setStyle(panel, "background-color", "transparent");
         continue;
+      }
+      tintedPanels.add(panel);
+      // Bar yang menempel saat konten di bawahnya di-scroll: buramkan isinya
+      // supaya teksnya tidak bertumpuk dengan komentar yang lewat.
+      if (computed.position === "sticky") {
+        setStyle(panel, "backdrop-filter", "blur(24px)");
       }
       const luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
       setStyle(
@@ -276,6 +329,7 @@
       panel.removeAttribute?.("data-ambient-blur-panel");
     }
     markedPanels.clear();
+    tintedPanels = new WeakSet();
     canvas = null;
     ctx = null;
     currentVideo = null;
@@ -348,8 +402,9 @@
       // elemen TikTok yang z-index-nya negatif — selalu satu lapisan
       // utuh di atas canvas. Blur-nya benar-benar paling belakang,
       // full screen, tidak bisa menutupi tulisan apa pun.
-      document.body.before(canvas);
-      setStyle(document.body, "isolation", "isolate");
+      if (container === document.body) document.body.before(canvas);
+      else container.prepend(canvas);
+      setStyle(container, "isolation", "isolate");
       // Background solid panel kadang digambar pseudo-element; inline
       // style tidak bisa menjangkaunya, jadi pakai stylesheet kecil.
       panelStyleEl = document.createElement("style");
@@ -453,7 +508,7 @@
       return;
     }
     videoMissingSince = null;
-    const container = settings.mode === "full" ? document.body : findContainer(video);
+    const container = settings.mode === "full" ? findFullHost(video) : findContainer(video);
     if (
       video !== currentVideo && canvas?.isConnected &&
       currentMode === "full" && settings.mode === "full" &&

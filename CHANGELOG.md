@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.7
+- Fix: full-page mode now also fills the video overlay that opens when a
+  video is clicked from a profile or Explore. That overlay is a dialog,
+  which panel detection used to skip entirely, so its solid backdrop and
+  comments panel hid the blur.
+- Fix: nested sidebar panels are no longer darkened twice, and the login
+  popup stays solid.
+
 ## 1.3.6
 - Fix: the sidebar no longer turns black while scrolling the feed. In
   full-page mode a video change now only swaps the blur's source instead
