@@ -54,6 +54,14 @@
     canvas.style.filter =
       `blur(${settings.blur}px) brightness(${settings.brightness}%) ` +
       `saturate(${settings.saturation}%)`;
+    if (currentMode === "full") {
+      // Blur memudar di tepi canvas; lebihkan ke luar layar supaya pinggir
+      // halaman tidak ikut menggelap.
+      const bleed = settings.blur * 2;
+      canvas.style.inset = `${-bleed}px`;
+      canvas.style.width = `calc(100vw + ${bleed * 2}px)`;
+      canvas.style.height = `calc(100vh + ${bleed * 2}px)`;
+    }
   }
 
   // Video yang paling layak jadi sumber background: paling besar terlihat
@@ -276,10 +284,8 @@
       ? {
           // Satu halaman penuh, di belakang semua konten. Panel solid
           // dibuat semi-transparan oleh scanPanels() supaya blur-nya tembus.
+          // Ukurannya diatur applyFilter() karena bergantung pada blur.
           position: "fixed",
-          inset: "0",
-          width: "100vw",
-          height: "100vh",
           zIndex: "-1",
           pointerEvents: "none",
           display: "block",
@@ -349,7 +355,7 @@
   function sizeCanvas() {
     if (!canvas || !currentContainer) return;
     const r = currentMode === "full"
-      ? { width: window.innerWidth, height: window.innerHeight }
+      ? { width: canvas.offsetWidth, height: canvas.offsetHeight }
       : currentContainer.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
     const w = 256;

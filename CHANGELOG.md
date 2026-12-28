@@ -8,6 +8,7 @@
 - Fix: the narrow icon-only sidebar, player backgrounds drawn with
   `::before`/`::after`, and blur layers behind the video no longer cover
   the full-page blur.
+- Full-page blur no longer darkens toward the edges of the window.
 - Fix: changing Coverage or Enabled in the popup is saved immediately, so
   closing the popup right away can no longer lose the change.
 
